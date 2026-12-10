@@ -1,4 +1,4 @@
--- GlowUtility | Key Menu + 100 Built-In Keys + First-Version CarSpeed + Reverse Gear + HUD + ESP + Binds
+-- GlowUtility | Key Menu + 100 Built-In Keys + Attached CarSpeed & Reverse + HUD + ESP + Binds
 
 local ALLOWED_KEYS = {
 	["GLOW-A3K9-M2P7"] = true,
@@ -291,11 +291,10 @@ local Config = {
 	FlySmoothness = 14,
 	CarMaxSpeed = 300,
 	CarAccelRate = 34,
-	CarSmoothness = 4.2,
-	CarCoastDecay = 1.6,
-	ReverseSpeed = 115,
-	DriftSteerBoost = 1.45,
-	DriftSideSlide = 14,
+	ReverseSpeed = 95,
+	DriftSlipForce = 26,
+	DriftYawRate = 1.65,
+	DriftGripStabilizer = 0.86,
 	BaseWalkSpeed = 16,
 	SprintWalkSpeed = 23,
 	BaseJumpPower = 50,
@@ -981,55 +980,27 @@ local function bindAntiDamageHumanoid(hum)
 	end)
 end
 
-local smoothCarFwdSpeed = 0
-local lastCarSeat = nil
-
 local function vehicleStep(hum, dt, now)
+	if not hum then return end
 	local seat = hum.SeatPart
-	if not seat or not seat:IsA("VehicleSeat") then
-		smoothCarFwdSpeed = 0
-		lastCarSeat = nil
-		return
-	end
-	if not Config.CarSpeed and not Config.AutoDrift then
-		smoothCarFwdSpeed = 0
-		return
-	end
-	if not isEngineRunningFast(seat, now) then
-		smoothCarFwdSpeed = 0
-		return
-	end
-
-	local cf = seat.CFrame
-	local look = cf.LookVector
-	local right = cf.RightVector
-	local lookLenSq = look.X * look.X + look.Z * look.Z
-	if lookLenSq < 1e-4 then return end
-	local invLookLen = 1 / math.sqrt(lookLenSq)
-	local lookX, lookZ = look.X * invLookLen, look.Z * invLookLen
-	local rightLenSq = right.X * right.X + right.Z * right.Z
-	local invRightLen = rightLenSq > 1e-4 and (1 / math.sqrt(rightLenSq)) or 0
-	local rightX, rightZ = right.X * invRightLen, right.Z * invRightLen
-
-	local vel = seat.AssemblyLinearVelocity
-	local vx, vz = vel.X, vel.Z
-	local actualFwdSpeed = vx * lookX + vz * lookZ
-
-	if lastCarSeat ~= seat or math.abs(smoothCarFwdSpeed - actualFwdSpeed) > 65 then
-		smoothCarFwdSpeed = actualFwdSpeed
-		lastCarSeat = seat
-	end
+	if not seat or not seat:IsA("VehicleSeat") then return end
+	if not isEngineRunningFast(seat, now) then return end
 
 	local reverseHeld = UserInputService:IsKeyDown(Enum.KeyCode.S)
 	local forwardHeld = UserInputService:IsKeyDown(Enum.KeyCode.W)
-
 	local throttle = seat.ThrottleFloat
-	if reverseHeld then
+	if Config.CarSpeed and reverseHeld then
 		throttle = -1
-		seat.Throttle = -1
-		seat.ThrottleFloat = -1
-	elseif math.abs(throttle) < 0.05 and forwardHeld then
-		throttle = 1
+		pcall(function()
+			seat.Throttle = -1
+			seat.ThrottleFloat = -1
+		end)
+	elseif math.abs(throttle) < 0.05 then
+		if forwardHeld then
+			throttle = 1
+		elseif reverseHeld then
+			throttle = -1
+		end
 	end
 
 	local steer = seat.SteerFloat
@@ -1041,58 +1012,51 @@ local function vehicleStep(hum, dt, now)
 		end
 	end
 
-	local newVx, newVz = vx, vz
+	local vel = seat.AssemblyLinearVelocity
+	local lookXZ = Vector3.new(seat.CFrame.LookVector.X, 0, seat.CFrame.LookVector.Z)
+	if lookXZ.Magnitude > 0.01 then lookXZ = lookXZ.Unit end
+	local rightXZ = Vector3.new(seat.CFrame.RightVector.X, 0, seat.CFrame.RightVector.Z)
+	if rightXZ.Magnitude > 0.01 then rightXZ = rightXZ.Unit end
 
-	if Config.CarSpeed then
-		local latX = vx - lookX * actualFwdSpeed
-		local latZ = vz - lookZ * actualFwdSpeed
-		local targetFwdSpeed = actualFwdSpeed
-		local rate = Config.CarSmoothness
-
-		if reverseHeld or throttle < -0.05 then
-			local accel = (smoothCarFwdSpeed > 0) and (Config.CarAccelRate * 2.1) or (Config.CarAccelRate * 1.35)
-			targetFwdSpeed = math.max(-Config.ReverseSpeed, smoothCarFwdSpeed - accel * dt * 2.4)
-			rate = Config.CarSmoothness * 1.15
-		elseif forwardHeld or throttle > 0.05 then
-			local dirSign = (throttle > 0.05) and 1 or -1
-			targetFwdSpeed = math.clamp(smoothCarFwdSpeed + dirSign * (Config.CarAccelRate * 1.25) * dt * 2.2, -Config.ReverseSpeed, Config.CarMaxSpeed)
-			rate = Config.CarSmoothness
-		else
-			local coastFactor = math.clamp(Config.CarCoastDecay * dt, 0, 1)
-			targetFwdSpeed = smoothCarFwdSpeed * (1 - coastFactor)
-			rate = Config.CarSmoothness * 0.75
+	local newVelXZ = Vector3.new(vel.X, 0, vel.Z)
+	if Config.CarSpeed and lookXZ.Magnitude > 0.01 then
+		local currentFwdSpeed = newVelXZ:Dot(lookXZ)
+		local lateralComponent = newVelXZ - (lookXZ * currentFwdSpeed)
+		if reverseHeld then
+			local revAccel = (currentFwdSpeed > 0) and (Config.CarAccelRate * 2.2) or (Config.CarAccelRate * 1.45)
+			local targetRevSpeed = math.max(-Config.ReverseSpeed, currentFwdSpeed - revAccel * dt)
+			newVelXZ = (lookXZ * targetRevSpeed) + lateralComponent
+		elseif math.abs(throttle) >= 0.05 then
+			local targetFwdSpeed = math.clamp(currentFwdSpeed + throttle * (Config.CarAccelRate * 1.35) * dt, -Config.ReverseSpeed, Config.CarMaxSpeed)
+			newVelXZ = (lookXZ * targetFwdSpeed) + lateralComponent
 		end
-
-		local alpha = 1 - math.exp(-math.max(0.1, rate) * dt)
-		smoothCarFwdSpeed = smoothCarFwdSpeed + (targetFwdSpeed - smoothCarFwdSpeed) * alpha
-		newVx = lookX * smoothCarFwdSpeed + latX
-		newVz = lookZ * smoothCarFwdSpeed + latZ
 	end
 
-	local speedSq = newVx * newVx + newVz * newVz
-	local maxSpd = Config.CarMaxSpeed
-	if speedSq > maxSpd * maxSpd then
-		local scale = maxSpd / math.sqrt(speedSq)
-		newVx *= scale
-		newVz *= scale
+	if newVelXZ.Magnitude > Config.CarMaxSpeed then
+		newVelXZ = newVelXZ.Unit * Config.CarMaxSpeed
 	end
 
-	if Config.AutoDrift and speedSq > 144 and math.abs(steer) >= 0.08 then
-		seat.SteerFloat = math.clamp(steer * Config.DriftSteerBoost, -1, 1)
-		local slideScale = -steer * Config.DriftSideSlide * dt
-		newVx += rightX * slideScale
-		newVz += rightZ * slideScale
-		speedSq = newVx * newVx + newVz * newVz
-		if speedSq > maxSpd * maxSpd then
-			local scale = maxSpd / math.sqrt(speedSq)
-			newVx *= scale
-			newVz *= scale
+	if Config.AutoDrift and newVelXZ.Magnitude > 14 and math.abs(steer) >= 0.08 then
+		local fwdSpeed = math.max(newVelXZ:Dot(lookXZ), 16)
+		local currentLatSpeed = newVelXZ:Dot(rightXZ)
+		local targetLatSpeed = math.clamp(currentLatSpeed + (-steer * Config.DriftSlipForce * dt), -42, 42)
+		local dampedLatSpeed = targetLatSpeed * Config.DriftGripStabilizer
+		newVelXZ = (lookXZ * fwdSpeed) + (rightXZ * dampedLatSpeed)
+		if newVelXZ.Magnitude > Config.CarMaxSpeed then
+			newVelXZ = newVelXZ.Unit * Config.CarMaxSpeed
 		end
-		local angVel = seat.AssemblyAngularVelocity
-		seat.AssemblyAngularVelocity = Vector3.new(angVel.X, -steer * Config.DriftSteerBoost, angVel.Z)
+		local yawDelta = -steer * Config.DriftYawRate * dt
+		local flatPos = seat.CFrame.Position
+		local flatYawCFrame = CFrame.lookAt(flatPos, flatPos + lookXZ, Vector3.yAxis)
+		local rotatedYaw = flatYawCFrame * CFrame.Angles(0, yawDelta, 0)
+		local _, pitch, roll = seat.CFrame:ToOrientation()
+		seat.CFrame = CFrame.new(flatPos) * rotatedYaw.Rotation * CFrame.Angles(pitch * 0.35, 0, roll * 0.35)
+		seat.AssemblyAngularVelocity = Vector3.new(0, -steer * 0.9, 0)
 	end
 
-	seat.AssemblyLinearVelocity = Vector3.new(newVx, vel.Y, newVz)
+	if Config.CarSpeed or Config.AutoDrift then
+		seat.AssemblyLinearVelocity = Vector3.new(newVelXZ.X, vel.Y, newVelXZ.Z)
+	end
 end
 
 local firing = false
@@ -1489,7 +1453,7 @@ addToggleToPage(movePage, "AutoSprint", "AutoSprint", "Auto Sprint: ВКЛ", "Au
 end)
 
 local carPage = tabPages["Car & ESP"]
-addToggleToPage(carPage, "CarSpeed", "CarSpeed", "Car Speed: ВКЛ", "Car Speed: ВЫКЛ", 1)
+addToggleToPage(carPage, "CarSpeed", "CarSpeed", "Car Speed + Rev: ВКЛ", "Car Speed + Rev: ВЫКЛ", 1)
 addToggleToPage(carPage, "AutoDrift", "AutoDrift", "Auto Drift: ВКЛ", "Auto Drift: ВЫКЛ", 2)
 addToggleToPage(carPage, "CopESP", "CopESP", "Cop ESP Box: ВКЛ", "Cop ESP Box: ВЫКЛ", 3, function()
 	Config.CopESP = not Config.CopESP
@@ -1751,8 +1715,6 @@ RunService.Heartbeat:Connect(function(dt)
 			vehicleStep(hum, dt, now)
 		end
 	else
-		smoothCarFwdSpeed = 0
-		lastCarSeat = nil
 		if Config.Fly then
 			flyStep(hrp, hum, dt)
 		else
