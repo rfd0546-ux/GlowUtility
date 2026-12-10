@@ -1,8 +1,6 @@
--- GlowUtility | Key Menu + Remote keys.lua + High-FPS CarSpeed & Fly + HUD Cuff-Pose Alert + ESP + Binds
+-- GlowUtility | Key Menu + 100 Built-In Keys + High-FPS CarSpeed & Fly + HUD Cuff-Pose Alert + ESP + Binds
 
-local KEYS_URL = "https://raw.githubusercontent.com/rfd0546-ux/GlowUtility/main/keys.lua"
-
-local FALLBACK_KEYS = {
+local ALLOWED_KEYS = {
 	["GLOW-A3K9-M2P7"] = true,
 	["GLOW-B8T4-R6W1"] = true,
 	["GLOW-C5N2-V9Q3"] = true,
@@ -28,6 +26,81 @@ local FALLBACK_KEYS = {
 	["GLOW-Y4Q3-H9V7"] = true,
 	["GLOW-Z6M7-R2J5"] = true,
 	["GLOW-A8W1-T4K9"] = true,
+	["GLOW-B2N5-P7X3"] = true,
+	["GLOW-C4V9-L6Z8"] = true,
+	["GLOW-D6Y3-M1Q2"] = true,
+	["GLOW-E8J7-H5W4"] = true,
+	["GLOW-F1K2-N9T6"] = true,
+	["GLOW-G3P6-V8Y4"] = true,
+	["GLOW-H5Q9-R2Z7"] = true,
+	["GLOW-J7W4-X6M1"] = true,
+	["GLOW-K9L8-T3P5"] = true,
+	["GLOW-L2M1-Y7N9"] = true,
+	["GLOW-M4N6-Z5V2"] = true,
+	["GLOW-N6P3-Q8H4"] = true,
+	["GLOW-P8R7-W1J6"] = true,
+	["GLOW-Q1T5-L4K9"] = true,
+	["GLOW-R3V2-N7X8"] = true,
+	["GLOW-S5Y8-P9M3"] = true,
+	["GLOW-T7Z4-Q2W6"] = true,
+	["GLOW-U9H1-R6Y5"] = true,
+	["GLOW-V2J9-T8N7"] = true,
+	["GLOW-W4K7-V3Z1"] = true,
+	["GLOW-X6L3-M5P8"] = true,
+	["GLOW-Y8N2-Q9R4"] = true,
+	["GLOW-Z1P6-W7T5"] = true,
+	["GLOW-A5Q4-Y2V9"] = true,
+	["GLOW-B7R8-H3J6"] = true,
+	["GLOW-C9T1-K5L2"] = true,
+	["GLOW-D2V6-N8M4"] = true,
+	["GLOW-E4W3-P1Q7"] = true,
+	["GLOW-F6Y9-R5T8"] = true,
+	["GLOW-G8Z5-V2W3"] = true,
+	["GLOW-H1J7-X4Y6"] = true,
+	["GLOW-J3K2-Z6N9"] = true,
+	["GLOW-K5L8-H7P1"] = true,
+	["GLOW-L7M4-Q9R2"] = true,
+	["GLOW-M9N6-T1V5"] = true,
+	["GLOW-N1P3-W8Y7"] = true,
+	["GLOW-P3Q7-Z5X9"] = true,
+	["GLOW-Q5R2-H6J4"] = true,
+	["GLOW-R7T9-K2L8"] = true,
+	["GLOW-S9V6-M4N1"] = true,
+	["GLOW-T2W8-P7Q5"] = true,
+	["GLOW-U4Y1-R3T9"] = true,
+	["GLOW-V6Z5-V8W2"] = true,
+	["GLOW-W8H9-X1Y4"] = true,
+	["GLOW-X1J3-Z7N6"] = true,
+	["GLOW-Y3K6-H2P8"] = true,
+	["GLOW-Z5L2-Q4R9"] = true,
+	["GLOW-A7M8-T6V1"] = true,
+	["GLOW-B9N4-W3Y7"] = true,
+	["GLOW-C2P1-Z5X8"] = true,
+	["GLOW-D4Q7-H9J3"] = true,
+	["GLOW-E6R3-K1L6"] = true,
+	["GLOW-F8T9-M4N2"] = true,
+	["GLOW-G1V5-P7Q8"] = true,
+	["GLOW-H3W2-R9T4"] = true,
+	["GLOW-J5Y8-V6W1"] = true,
+	["GLOW-K7Z4-X2Y9"] = true,
+	["GLOW-L9H6-Z8N5"] = true,
+	["GLOW-M2J1-H4P7"] = true,
+	["GLOW-N4K5-Q6R2"] = true,
+	["GLOW-P6L9-T8V3"] = true,
+	["GLOW-Q8M2-W1Y6"] = true,
+	["GLOW-R1N7-Z3X5"] = true,
+	["GLOW-S3P4-H9J8"] = true,
+	["GLOW-T5Q8-K2L1"] = true,
+	["GLOW-U7R3-M6N9"] = true,
+	["GLOW-V9T6-P4Q2"] = true,
+	["GLOW-W2V1-R8T7"] = true,
+	["GLOW-X4W5-V3Y6"] = true,
+	["GLOW-Y6Y9-X7Z1"] = true,
+	["GLOW-Z8Z3-N5P4"] = true,
+	["GLOW-A2H7-Q1R8"] = true,
+	["GLOW-B4J2-T6V5"] = true,
+	["GLOW-C6K8-W9Y3"] = true,
+	["GLOW-D8L4-Z2X7"] = true,
 }
 
 local Players = game:GetService("Players")
@@ -70,30 +143,7 @@ end
 
 local GuiParent = getGuiParent()
 
-local function loadAllowedKeys()
-	local merged = {}
-	for k, v in pairs(FALLBACK_KEYS) do
-		if v == true then merged[k] = true end
-	end
-
-	pcall(function()
-		local raw = game:HttpGet(KEYS_URL)
-		if type(raw) == "string" and raw ~= "" then
-			local fn = loadstring(raw)
-			if type(fn) == "function" then
-				local tbl = fn()
-				if type(tbl) == "table" then
-					merged = tbl
-				end
-			end
-		end
-	end)
-
-	return merged
-end
-
 local function promptKeyMenu()
-	local allowed = loadAllowedKeys()
 	local unlocked = false
 
 	local oldKeyGui = GuiParent:FindFirstChild("GlowKeyMenuGui")
@@ -181,8 +231,7 @@ local function promptKeyMenu()
 
 	local function tryKey()
 		local entered = tostring(inputBox.Text or ""):gsub("^%s+", ""):gsub("%s+$", "")
-		allowed = loadAllowedKeys()
-		if allowed[entered] == true then
+		if ALLOWED_KEYS[entered] == true then
 			if type(getgenv) == "function" then
 				getgenv().GLOW_KEY = entered
 			end
