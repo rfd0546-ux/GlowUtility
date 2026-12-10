@@ -1,4 +1,4 @@
--- GlowUtility | Key Menu + 100 Built-In Keys + High-FPS CarSpeed & Fly + HUD Cuff-Pose Alert + ESP + Binds
+-- GlowUtility | Key Menu + 100 Built-In Keys + First-Version CarSpeed + Reverse Gear + HUD + ESP + Binds
 
 local ALLOWED_KEYS = {
 	["GLOW-A3K9-M2P7"] = true,
@@ -266,7 +266,7 @@ local Config = {
 	AntiCuff = true,
 	CuffSpeedBoost = true,
 	HudIndicator = true,
-	HudTab = "Status",
+	HudTab = "Speed",
 	CopESP = true,
 	AntiDamage = true,
 	CarSpeed = true,
@@ -347,32 +347,6 @@ local COP_WORDS = {
 }
 local ENGINE_OFF_WORDS = {"engineoff", "engine_off", "motoroff", "ignitionoff", "заглуш", "off"}
 
-local function isCuffPoseActive(char, hrp)
-	if not char or not hrp then return false end
-	local leftHand = char:FindFirstChild("LeftHand") or char:FindFirstChild("Left Arm")
-	local rightHand = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")
-	if not leftHand or not rightHand then return false end
-
-	local pL = leftHand.Position
-	local pR = rightHand.Position
-	local bx, by, bz = hrp.Position.X, hrp.Position.Y, hrp.Position.Z
-	if (pL.Y <= by + 0.1) or (pR.Y <= by + 0.1) then
-		return false
-	end
-
-	local dx = pL.X - pR.X
-	local dy = pL.Y - pR.Y
-	local dz = pL.Z - pR.Z
-	if (dx * dx + dy * dy + dz * dz) >= 11.9 then
-		return false
-	end
-
-	local chestY = by + 1.15
-	local dlx, dly, dlz = pL.X - bx, pL.Y - chestY, pL.Z - bz
-	local drx, dry, drz = pR.X - bx, pR.Y - chestY, pR.Z - bz
-	return (dlx * dlx + dly * dly + dlz * dlz) < 12.25 and (drx * drx + dry * dry + drz * drz) < 12.25
-end
-
 local engineStateCache = { seat = nil, running = true, nextCheck = 0 }
 local function isEngineRunningFast(seat, now)
 	if math.abs(seat.ThrottleFloat) > 0.02 or seat.Throttle ~= 0 then
@@ -436,11 +410,7 @@ local function pushNotify(text, kind)
 		local accentColor = Color3.fromRGB(235, 240, 248)
 		local textColor = Color3.fromRGB(245, 248, 252)
 
-		if kind == "alert" then
-			bgColor = Color3.fromRGB(78, 30, 34)
-			accentColor = Color3.fromRGB(255, 110, 115)
-			textColor = Color3.fromRGB(255, 235, 238)
-		elseif kind == "off" then
+		if kind == "off" then
 			bgColor = Color3.fromRGB(28, 31, 37)
 			accentColor = Color3.fromRGB(165, 172, 184)
 			textColor = Color3.fromRGB(205, 212, 224)
@@ -514,7 +484,7 @@ local hudHeader = Instance.new("TextLabel")
 hudHeader.Size = UDim2.new(1, -12, 0, 18)
 hudHeader.Position = UDim2.new(0, 8, 0, 4)
 hudHeader.BackgroundTransparency = 1
-hudHeader.Text = "HUD • STATUS"
+hudHeader.Text = "HUD • SPEED"
 hudHeader.TextColor3 = Color3.fromRGB(255, 255, 255)
 hudHeader.Font = UI_FONT_BOLD
 hudHeader.TextSize = 11
@@ -525,7 +495,7 @@ local hudBody = Instance.new("TextLabel")
 hudBody.Size = UDim2.new(1, -12, 0, 24)
 hudBody.Position = UDim2.new(0, 8, 0, 24)
 hudBody.BackgroundTransparency = 1
-hudBody.Text = "ПОЗА КАФФА: НЕТ"
+hudBody.Text = "SPD: 0  |  FLY: 45"
 hudBody.TextColor3 = Color3.fromRGB(235, 240, 248)
 hudBody.Font = UI_FONT
 hudBody.TextSize = 12
@@ -1519,8 +1489,8 @@ addToggleToPage(movePage, "AutoSprint", "AutoSprint", "Auto Sprint: ВКЛ", "Au
 end)
 
 local carPage = tabPages["Car & ESP"]
-addToggleToPage(carPage, "CarSpeed", "CarSpeed", "Car Speed (Smooth): ВКЛ", "Car Speed (Smooth): ВЫКЛ", 1)
-addToggleToPage(carPage, "AutoDrift", "AutoDrift", "Auto Drift (Eng): ВКЛ", "Auto Drift (Eng): ВЫКЛ", 2)
+addToggleToPage(carPage, "CarSpeed", "CarSpeed", "Car Speed: ВКЛ", "Car Speed: ВЫКЛ", 1)
+addToggleToPage(carPage, "AutoDrift", "AutoDrift", "Auto Drift: ВКЛ", "Auto Drift: ВЫКЛ", 2)
 addToggleToPage(carPage, "CopESP", "CopESP", "Cop ESP Box: ВКЛ", "Cop ESP Box: ВЫКЛ", 3, function()
 	Config.CopESP = not Config.CopESP
 	if not Config.CopESP then
@@ -1693,9 +1663,9 @@ local function addHudSubButton(modeKey, text, order, labelText)
 	return btn
 end
 
-addHudSubButton("Status", "HUD: Поза каффа", 2, "Поза каффа")
-addHudSubButton("Speed", "HUD: Скорость / Fly", 3, "Скорость / Fly")
-addHudSubButton("Pos", "HUD: Координаты", 4, "Координаты")
+addHudSubButton("Speed", "HUD: Скорость / Fly", 2, "Скорость / Fly")
+addHudSubButton("Pos", "HUD: Координаты", 3, "Координаты")
+addHudSubButton("Status", "HUD: Модули", 4, "Модули")
 
 switchTab("Main")
 
@@ -1703,7 +1673,7 @@ local footerHint = Instance.new("TextLabel")
 footerHint.Size = UDim2.new(1, -16, 0, 18)
 footerHint.Position = UDim2.new(0, 8, 1, -22)
 footerHint.BackgroundTransparency = 1
-footerHint.Text = "Shift — меню   •   GN — значок   •   High-FPS CarSpeed & Fly"
+footerHint.Text = "Shift — меню   •   GN — значок   •   CarSpeed + Reverse"
 footerHint.TextColor3 = Color3.fromRGB(210, 216, 228)
 footerHint.Font = UI_FONT
 footerHint.TextSize = 11
@@ -1713,21 +1683,17 @@ pushNotify("GlowUtility готов", "on")
 
 local lastSlowTick = 0
 local lastHudTick = 0
-local lastPoseAlertTick = 0
-local wasInCuffPose = false
 
 RunService.Heartbeat:Connect(function(dt)
 	local char = LocalPlayer.Character
 	if not char then
 		cleanupFly()
-		wasInCuffPose = false
 		return
 	end
 	local hrp, hum = getRig(char)
 	if not hrp or not hum or hum.Health <= 0 then
 		cleanupFly()
 		resetJumpDelaySpeed(hum)
-		wasInCuffPose = false
 		return
 	end
 
@@ -1745,13 +1711,6 @@ RunService.Heartbeat:Connect(function(dt)
 	local scanInterval = Config.OptLightScan and 0.35 or 0.16
 	if now - lastSlowTick >= scanInterval then
 		lastSlowTick = now
-		local poseNow = isCuffPoseActive(char, hrp)
-
-		if poseNow and (not wasInCuffPose or now - lastPoseAlertTick >= 2.2) then
-			lastPoseAlertTick = now
-			pushNotify("ПОЗА КАФФА АКТИВНА", "alert")
-		end
-		wasInCuffPose = poseNow
 
 		if Config.AntiCuff then
 			strongAntiCuffStep(char, hrp, hum)
@@ -1770,23 +1729,15 @@ RunService.Heartbeat:Connect(function(dt)
 			end
 			local pos = hrp.Position
 
-			if poseNow then
-				hudStroke.Color = Color3.fromRGB(255, 110, 115)
-				hudFrame.BackgroundColor3 = Color3.fromRGB(66, 28, 32)
-			else
-				hudStroke.Color = Color3.fromRGB(245, 248, 255)
-				hudFrame.BackgroundColor3 = Color3.fromRGB(38, 41, 48)
-			end
-
-			if Config.HudTab == "Speed" then
-				hudHeader.Text = poseNow and "HUD • ПОЗА КАФФА!" or "HUD • SPEED"
-				hudBody.Text = string.format("SPD: %d  |  FLY: %d", spd, Config.FlySpeed)
-			elseif Config.HudTab == "Pos" then
-				hudHeader.Text = poseNow and "HUD • ПОЗА КАФФА!" or "HUD • POSITION"
+			if Config.HudTab == "Pos" then
+				hudHeader.Text = "HUD • POSITION"
 				hudBody.Text = string.format("X:%d  Y:%d  Z:%d", math.floor(pos.X), math.floor(pos.Y), math.floor(pos.Z))
-			else
+			elseif Config.HudTab == "Status" then
 				hudHeader.Text = "HUD • STATUS"
-				hudBody.Text = poseNow and "ПОЗА КАФФА: ДА" or "ПОЗА КАФФА: НЕТ"
+				hudBody.Text = string.format("CAR:%s  FLY:%s", Config.CarSpeed and "ON" or "OFF", Config.Fly and "ON" or "OFF")
+			else
+				hudHeader.Text = "HUD • SPEED"
+				hudBody.Text = string.format("SPD:%d  |  FLY:%d", spd, Config.FlySpeed)
 			end
 		elseif not Config.HudIndicator then
 			hudFrame.Visible = false
